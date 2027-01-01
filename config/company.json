@@ -6,5 +6,5 @@
   "location": ["București"],
   "website": ["https://www.gts.ro"],
   "career": ["https://www.gts.ro/ro/roluri-disponibile"],
-  "scraperFile": "https://github.com/peviitor-scrapers/gts-telecom-srl-python-scraper/actions/workflows/scrape.yml"
+  "scraperFile": "https://github.com/peviitor-scrapers/gts-telecom-srl-python-scraper"
 }
