@@ -1,34 +1,78 @@
-# GTS TELECOM SRL — scraper peviitor.ro
+# scraper-py — Python scraper template
 
-Două surse publice: API-ul ANOFM filtrat după CIF și pagina „Roluri disponibile”
-de pe site-ul firmei (`https://www.gts.ro/ro/roluri-disponibile`), cu data luată
-din `JobPosting.datePosted` (JSON-LD).
+The unified job-scraper template for [peviitor.ro](https://peviitor.ro), described in
+[chapter 21 — Unified scraper model](../21-unified-scraper-model.md). `requests` + BeautifulSoup,
+pytest, plus an **optional** adaptive layer via [Scrapling](https://github.com/D4Vinci/Scrapling).
 
-## De ce există
+> **This is a template.** `config/*.json` ships `{{PLACEHOLDER}}` values — see
+> [chapter 21](../21-unified-scraper-model.md) for what each value means. Copy this
+> folder into a new repo and fill them in.
 
-- ANAF: `4419886` — GTS TELECOM SRL, J1993019010401, Str. Izvor 92-96, sector 5,
-  București. Site-ul vechi din fișă (`gtstelecom.com`) e doar un lander; sitele
-  real e `gts.ro` (pagina de contact confirmă nr. de înregistrare).
-- La 29.11.2026: ofertă ANOFM live `3445669` (12.11.2026, expiră 18.12.2026),
-  același anunț pe 9to5.ro (`status-publish`, 25.11.2026), plus două joburi
-  proaspete pe site: „Senior Network & Security Delivery Engineer” (20.11.2026)
-  și „Internship – Sisteme Integrate de Securitate” (28.10.2026).
-- **Niciunul nu era în peviitor**: `/v1/scraper/jobs/?cif=4419886` -> 404 și
-  `/v1/search/?company=GTS%20TELECOM%20SRL` -> 404.
-- `anofm_runner.yml` nu asociază CIF-ul; code search în `peviitor-ro` /
-  `peviitor-scrapers` după CIF / firmă / 9to5.ro -> 0 rezultate.
+## Where this fits in the peViitor workflow
 
-## Reguli
+This is **step 3 of 6** of the organization's workflow: pick a free company → reserve it → **build the scraper** → publish → get validated → hand over
+([full guide](https://github.com/peviitor-scrapers/peviitor-evidenta/blob/main/TUTORIAL.md)).
 
-- numai GET public, fără autentificare;
-- GDPR: nu copiem `contact_name` din ANOFM și nici date personale din formularele
-  de aplicare de pe site;
-- doar joburi cu `datePosted` / `created_at` în ultimele 180 de zile; joburile
-  vechi de pe site (2021/2022, `validThrough` 2022-12-31) sunt ignorate;
-- anti-dublare: URL-urile deja prezente pe CIF nu se reîncarcă;
-- `python scraper.py` = dry run; `python scraper.py --upload` = upload;
-- teste offline: `python -m unittest discover -s tests -v`.
+- **Reserve the company first** on the [evidence page](https://peviitor-scrapers.github.io/peviitor-evidenta/) (**Rezerva** opens a form; org members only), so nobody builds it twice. A reservation holds for 14 days.
+- **Keep the repo in the `peviitor-scrapers` organization** and put the reserved CIF in `config/company.json` (`"id"`). That is how the evidence page links the repo to the company, marks it `in_lucru`,
+  and later scores it under *Top utilizatori → Scrapere* (validated = active company in Solr, jobs in Solr, ≥ 90% of jobs follow the standard, green CI, score ≥ 80).
+- **Changing hands?** Use the same form on the evidence page (**Preda / renunta**).
 
-## Workflow
+## Quick start
 
-`.github/workflows/scrape.yml` rulează zilnic la 06:55 UTC și la `workflow_dispatch`.
+```bash
+python -m venv .venv && . .venv/bin/activate     # or .venv\Scripts\activate on Windows
+pip install -e ".[dev]"
+pytest                                            # run the suite
+python -m scraper.main --dry-run                  # run the pipeline without writing
+```
+
+Optional adaptive selectors:
+
+```bash
+pip install -e ".[adaptive]"    # pulls in scrapling
+```
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `config/company.json` | company identity — single source of truth |
+| `config/scraper.json` | sources, **selector cascades**, retry policy, delays |
+| `scraper/self_healing.py` | **generic** cascade: `first_match`, `locate_articles`, `json_ld_job_postings`, `scrapling_text` |
+| `scraper/validate.py` | **generic** data validation + `assert_scrape_yielded_jobs` (canary) |
+| `scraper/fetch.py` | `requests` + retry / full-jitter backoff |
+| `scraper/parse.py` | site-specific: `parse_listing` on the cascade |
+| `scraper/api.py` | peviitor API client |
+| `scraper/main.py` | orchestration: scrape → validate → canary → upsert → diff |
+| `ai/AGENTS.md` | rules + how the cascade works |
+| `ai/SELF-HEALING.md` | the cascade in depth, JS↔Python parity, Scrapling notes |
+
+## The cascade in one paragraph
+
+Every field is extracted by trying strategies top to bottom until one returns a
+non-empty value: **primary CSS → fallback CSS → structural (itemprop / aria /
+JSON-LD) → regex → (optional) Scrapling adaptive relocation**. Each step has its
+own `try/except`; a failed or rescued step is logged immediately. If a whole
+run scrapes nothing, the **canary** raises before any file or API write. Full
+detail in [`ai/SELF-HEALING.md`](ai/SELF-HEALING.md).
+
+## JavaScript-rendered career sites (Playwright)
+
+If the job list is built client-side, `requests` only sees an empty shell. Set
+`rendering` in `config/scraper.json`:
+
+```json
+"rendering": {"mode": "browser", "waitSelector": ".job-card", "timeoutMs": 30000}
+```
+
+`static` (default) never launches a browser; `browser` always renders;
+`auto` renders only when the static HTML parses to zero jobs. The scrape
+workflow installs Chromium only when the mode is not `static`. Locally:
+`python -m playwright install chromium`. Code: `scraper/browser.py`; tests:
+`tests/test_browser.py` (fake Playwright, plus one `@pytest.mark.browser` test
+against real Chromium, skipped if absent: `pytest -m browser`).
+
+## License
+
+MIT.
