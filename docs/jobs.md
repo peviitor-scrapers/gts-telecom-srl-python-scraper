@@ -10,11 +10,11 @@
 | Location | MUNICIPIUL BUCUREŞTI, SECTOR 5, STR. IZVOR, NR.92-96 |
 | Website | [https://www.gts.ro](https://www.gts.ro) |
 | Careers | [https://www.gts.ro/ro/roluri-disponibile](https://www.gts.ro/ro/roluri-disponibile) |
-| Last Scraped | 2027-01-01 |
+| Last Scraped | 2027-01-02 |
 
 ## Current Job Listings (6)
 
-_Generated: 2027-01-01T10:51:30.528520+00:00_
+_Generated: 2027-01-02T13:04:26.381900+00:00_
 
 ### Senior Network & Security Delivery Engineer
 
